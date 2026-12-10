@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run both Jenkins jobs and check their causes, artifact and live endpoint."""
+import argparse
 import base64
 import http.cookiejar
 import json
@@ -83,7 +84,9 @@ def installed_checksum():
 
 
 if __name__ == "__main__":
-    build = enqueue("notes-build")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build", type=int, help="Verify an existing notes-build run and repeat its deployment")
+    build = parser.parse_args().build or enqueue("notes-build")
     result = finish("notes-build", build)
     release = result["description"]
     if not re.fullmatch(fr"{build}-[0-9a-f]{{40}}", release):
@@ -107,12 +110,12 @@ if __name__ == "__main__":
     if checksum != published_checksum:
         raise RuntimeError("Installed JAR differs from the Nexus release")
     tests = api(f"/job/notes-build/{build}/testReport")
-    if not tests["totalCount"] or tests["failCount"] or tests["skipCount"]:
+    if not tests["passCount"] or tests["failCount"] or tests["skipCount"]:
         raise RuntimeError("Expected passing tests from Jenkins")
     with call(f"/job/notes-build/{build}/artifact/app/target/allure-report/index.html") as response:
         if b"allure" not in response.read(65536).lower():
             raise RuntimeError("Allure HTML report missing")
-    print(f"JUnit: {tests['totalCount']} passed; Allure report archived", flush=True)
+    print(f"JUnit: {tests['passCount']} passed; Allure report archived", flush=True)
     print(f"Build #{build}, automatic deploy #{auto}, release {release}, health {health()}", flush=True)
     manual = enqueue("notes-deploy", {"RELEASE": release})
     second = finish("notes-deploy", manual)
