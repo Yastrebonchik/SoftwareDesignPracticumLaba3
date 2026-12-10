@@ -7,12 +7,14 @@
   no_log: true
 
 - name: Check package indexes
+  when: app_manage_host | bool
   ansible.builtin.find:
     paths: /var/lib/apt/lists
     patterns: '*_Packages*'
   register: app_package_indexes
 
 - name: Install Java runtime
+  when: app_manage_host | bool
   ansible.builtin.apt:
     name: openjdk-21-jre-headless
     state: present
@@ -20,6 +22,7 @@
     cache_valid_time: "{{ 3600 if app_package_indexes.matched > 0 else 0 }}"
 
 - name: Create application user
+  when: app_manage_host | bool
   ansible.builtin.user:
     name: notes
     system: true
@@ -41,7 +44,7 @@
 
 - name: Deploy application JAR
   ansible.builtin.copy:
-    src: /artifacts/app.jar
+    src: "{{ app_jar_src }}"
     dest: /opt/notes/app.jar
     owner: notes
     group: notes
@@ -62,12 +65,13 @@
   ansible.builtin.copy:
     src: app.sh
     dest: /opt/notes/app.sh
-    owner: root
-    group: root
+    owner: "{{ 'root' if app_manage_host else 'notes' }}"
+    group: "{{ 'root' if app_manage_host else 'notes' }}"
     mode: '0755'
   notify: Restart notes application
 
 - name: Configure application startup after container restart
+  when: app_manage_host | bool
   ansible.builtin.copy:
     content: |
       #!/bin/sh
@@ -86,7 +90,8 @@
   ansible.builtin.meta: flush_handlers
 
 - name: Ensure application is running
-  ansible.builtin.command: runuser -u notes -- /opt/notes/app.sh start
+  ansible.builtin.command:
+    argv: "{{ app_control_argv + ['start'] }}"
   register: app_start
   changed_when: "'STARTED' in app_start.stdout"
 

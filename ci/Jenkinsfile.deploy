@@ -1,0 +1,52 @@
+pipeline {
+    agent any
+    options { disableConcurrentBuilds(); skipDefaultCheckout() }
+    parameters { string(name: 'RELEASE', defaultValue: '', description: 'Версия из notes-build в формате номер-сборки–полный-SHA-коммита', trim: true) }
+    environment { NEXUS_REPO = 'http://nexus:8081/repository/notes-releases' }
+    stages {
+        stage('Select release') {
+            steps {
+                script {
+                    if (!(params.RELEASE ==~ /[1-9][0-9]*-[0-9a-f]{40}/)) { error('Invalid release ID') }
+                    currentBuild.description = params.RELEASE
+                }
+                deleteDir()
+                checkout scm
+                sh 'git checkout --detach "${RELEASE#*-}"'
+            }
+        }
+        stage('Download and verify JAR') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'notes-nexus', usernameVariable: 'NX_USER', passwordVariable: 'NX_PASSWORD')]) {
+                    sh '''
+                        set +x
+                        mkdir release
+                        cd release
+                        for file in app.jar app.jar.sha256; do
+                            curl -fsS -u "$NX_USER:$NX_PASSWORD" -o "$file" "$NEXUS_REPO/$RELEASE/$file"
+                        done
+                        sha256sum --check app.jar.sha256
+                    '''
+                }
+                fingerprint 'release/app.jar'
+            }
+        }
+        stage('Deploy to Lima and check health') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(credentialsId: 'notes-ssh', keyFileVariable: 'DEPLOY_KEY'),
+                    string(credentialsId: 'notes-db', variable: 'NOTES_DB_PASSWORD')
+                ]) {
+                    sh '''
+                        set +x
+                        export ANSIBLE_HOST_KEY_CHECKING=True
+                        ansible-playbook -i ci/inventory.yml ansible/site.yml --limit appservers \\
+                            --private-key "$DEPLOY_KEY" \\
+                            --ssh-common-args='-o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/lab-secrets/known_hosts' \\
+                            -e "app_jar_src=$WORKSPACE/release/app.jar"
+                    '''
+                }
+            }
+        }
+    }
+}

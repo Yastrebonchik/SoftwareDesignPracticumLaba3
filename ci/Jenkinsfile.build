@@ -1,0 +1,66 @@
+pipeline {
+    agent any
+    options { disableConcurrentBuilds(); skipDefaultCheckout() }
+    environment {
+        SONAR_HOST_URL = 'http://sonar:9000'
+        NEXUS_REPO = 'http://nexus:8081/repository/notes-releases'
+    }
+    stages {
+        stage('Checkout') {
+            steps {
+                deleteDir()
+                checkout scm
+                script {
+                    env.RELEASE = "${env.BUILD_NUMBER}-" + sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+                    currentBuild.description = env.RELEASE
+                }
+            }
+        }
+        stage('Build and test') {
+            steps { dir('app') { sh 'mvn -B -ntp clean verify' } }
+            post {
+                always {
+                    junit 'app/target/surefire-reports/TEST-*.xml'
+                    dir('app') {
+                        sh '''
+                            test -n "$(find target/allure-results -name '*-result.json' -print -quit)"
+                            allure generate --clean --single-file target/allure-results -o target/allure-report
+                        '''
+                    }
+                    archiveArtifacts artifacts: 'app/target/allure-report/index.html'
+                }
+            }
+        }
+        stage('SonarQube quality gate') {
+            steps {
+                withCredentials([string(credentialsId: 'notes-sonar', variable: 'SONAR_TOKEN')]) {
+                    dir('app') {
+                        sh 'mvn -B -ntp org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar -Dsonar.projectKey=notes-api -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=900 -Dsonar.scanner.skipJreProvisioning=true'
+                    }
+                }
+            }
+        }
+        stage('Publish JAR to Nexus') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'notes-nexus', usernameVariable: 'NX_USER', passwordVariable: 'NX_PASSWORD')]) {
+                    dir('app/target') {
+                        sh '''
+                            set +x
+                            sha256sum app.jar > app.jar.sha256
+                            for file in app.jar app.jar.sha256; do
+                                curl -fsS -u "$NX_USER:$NX_PASSWORD" --upload-file "$file" "$NEXUS_REPO/$RELEASE/$file"
+                            done
+                        '''
+                    }
+                }
+                fingerprint 'app/target/app.jar'
+            }
+        }
+    }
+    post {
+        success {
+            build job: 'notes-deploy', wait: false,
+                  parameters: [string(name: 'RELEASE', value: env.RELEASE)]
+        }
+    }
+}

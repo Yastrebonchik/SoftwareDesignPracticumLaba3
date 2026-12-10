@@ -1,3 +1,4 @@
 - name: Restart notes application
-  ansible.builtin.command: runuser -u notes -- /opt/notes/app.sh restart
+  ansible.builtin.command:
+    argv: "{{ app_control_argv + ['restart'] }}"
   changed_when: true

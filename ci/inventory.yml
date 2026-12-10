@@ -1,0 +1,16 @@
+all:
+  children:
+    appservers:
+      hosts:
+        lima:
+          ansible_host: lima-host
+          ansible_user: notes
+          ansible_python_interpreter: /usr/bin/python3
+          app_manage_host: false
+          app_port: 18083
+          app_bind_address: 127.0.0.1
+          db_host: 127.0.0.1
+          db_port: 15432
+          db_name: notes
+          db_user: notes
+          db_password: "{{ lookup('env', 'NOTES_DB_PASSWORD') }}"
