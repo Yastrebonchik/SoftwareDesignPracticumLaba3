@@ -11,6 +11,10 @@ if [[ ! -e .env ]]; then
         echo "$var=$(openssl rand -hex 24)"
     done > .env)
 fi
+if LC_ALL=C lscpu | grep -q 'QEMU TCG CPU' && ! grep -q '^COMPOSE_FILE=' .env; then
+    echo 'COMPOSE_FILE=compose.yaml:compose.tcg.yaml' >> .env
+    if (( $(nproc) > 1 )); then echo 'LAB_SONAR_CPU=1' >> .env; fi
+fi
 source .env
 printf '%s' "$NOTES_DB_PASSWORD" > .state/jenkins/notes-db
 for name in sonar-admin nexus-admin jenkins/admin jenkins/nexus; do

@@ -1,0 +1,15 @@
+# Keep HotSpot and its compiler threads on one emulated x86 CPU in Lima/QEMU TCG.
+services:
+  nexus:
+    cpuset: "0"
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1 -XX:UseAVX=0
+  jenkins:
+    cpuset: "0"
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1 -XX:UseAVX=0
+  sonar:
+    cpuset: "${LAB_SONAR_CPU:-0}"
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1 -XX:UseAVX=0
+      SONAR_SEARCH_JAVAADDITIONALOPTS: -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1 -XX:UseAVX=0

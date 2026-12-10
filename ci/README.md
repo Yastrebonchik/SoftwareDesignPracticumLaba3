@@ -6,7 +6,7 @@
 
 ## Запуск в виртуальной машине
 
-Нужны Ubuntu 24.04, Docker с Compose v2, SSH-сервер, Git, Python 3, OpenSSL и sudo. Выполняйте команды в гостевой системе. Понадобится интернет для загрузки контейнеров, плагинов и Maven-зависимостей. Оставьте свободными порты 18080, 18081, 19000, 18083 и 15432. Для Elasticsearch проверьте `sysctl vm.max_map_count` (в использованном стенде 1048576).
+Нужны Ubuntu 24.04, Docker с Compose v2, SSH-сервер, Git, Python 3, OpenSSL и sudo. Выполняйте команды в гостевой системе. Понадобится интернет для загрузки контейнеров, плагинов и Maven-зависимостей. На использованной Lima с двумя эмулированными x86 CPU и 4 ГиБ ОЗУ выделено ещё 4 ГиБ swap. Для QEMU TCG скрипт включает `compose.tcg.yaml` с настройками JVM и привязкой к ядрам. Оставьте свободными порты 18080, 18081, 19000, 18083 и 15432. Для Elasticsearch проверьте `sysctl vm.max_map_count` (в использованном стенде 1048576).
 
 ```bash
 git clone -b lab-jenkins https://github.com/Yastrebonchik/SoftwareDesignPracticumLaba3.git
