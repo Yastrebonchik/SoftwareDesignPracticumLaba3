@@ -36,3 +36,4 @@ if ! dpkg-query -W -f='${db:Status-Status}' openjdk-21-jre-headless 2>/dev/null 
     sudo apt-get update
     sudo apt-get install -y openjdk-21-jre-headless
 fi
+bash fetch-plugins.sh

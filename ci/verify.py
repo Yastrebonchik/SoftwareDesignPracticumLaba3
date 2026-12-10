@@ -100,6 +100,19 @@ if __name__ == "__main__":
     if first["description"] != release:
         raise RuntimeError("Automatic deployment selected a different release")
     checksum = installed_checksum()
+    nx_auth = base64.b64encode(("notes-ci:" + (state / "nexus").read_text().strip()).encode()).decode()
+    url = f"http://127.0.0.1:18081/repository/notes-releases/{release}/app.jar.sha256"
+    with urlopen(Request(url, headers={"Authorization": "Basic " + nx_auth}), timeout=20) as response:
+        published_checksum = response.read().decode().split()[0]
+    if checksum != published_checksum:
+        raise RuntimeError("Installed JAR differs from the Nexus release")
+    tests = api(f"/job/notes-build/{build}/testReport")
+    if not tests["totalCount"] or tests["failCount"] or tests["skipCount"]:
+        raise RuntimeError("Expected passing tests from Jenkins")
+    with call(f"/job/notes-build/{build}/artifact/app/target/allure-report/index.html") as response:
+        if b"allure" not in response.read(65536).lower():
+            raise RuntimeError("Allure HTML report missing")
+    print(f"JUnit: {tests['totalCount']} passed; Allure report archived", flush=True)
     print(f"Build #{build}, automatic deploy #{auto}, release {release}, health {health()}", flush=True)
     manual = enqueue("notes-deploy", {"RELEASE": release})
     second = finish("notes-deploy", manual)

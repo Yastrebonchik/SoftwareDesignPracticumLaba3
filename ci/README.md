@@ -18,6 +18,8 @@ python3 configure-services.py
 sudo docker compose up -d --build jenkins
 ```
 
+Для публикации JAR Nexus Community Edition требует принять [соглашение Sonatype](https://links.sonatype.com/products/nxrm/ce-eula). Подтвердите согласие в локальном интерфейсе Nexus или, если вы принимаете условия, выполните из каталога `ci` команду `python3 configure-services.py --accept-nexus-eula`.
+
 Скрипт подготовки создаёт служебную учётную запись, SSH-ключ и пароли в `ci/.state/` и `ci/.env`. Сохраните эти файлы вместе с томами стенда для повторного запуска. Для другой ветки или форка задайте `LAB_BRANCH` и `LAB_REPO` в `ci/.env` перед запуском Jenkins. Код обеих задач Jenkins читает из указанной ветки.
 
 | Сервис | Адрес внутри Lima | Доступ |

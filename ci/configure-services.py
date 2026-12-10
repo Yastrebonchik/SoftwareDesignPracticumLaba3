@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Configure the local lab services after their first start."""
+import argparse
 import base64
 import json
 import os
@@ -9,6 +10,11 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--accept-nexus-eula", action="store_true",
+                    help="Confirm the Sonatype Community Edition EULA for this local instance")
+args = parser.parse_args()
 
 os.chdir(Path(__file__).resolve().parent)
 state = Path(".state")
@@ -68,6 +74,15 @@ except HTTPError as error:
         text=True).strip()
     request(nexus + "/security/users/admin/change-password", method="PUT", auth=("admin", initial),
             mime="text/plain", body=nx_auth[1].encode())
+
+agreement = get_json(nexus + "/system/eula", nx_auth)
+if not agreement["accepted"]:
+    if args.accept_nexus_eula:
+        post_json("/system/eula", {"accepted": True, "disclaimer": agreement["disclaimer"]})
+        if not get_json(nexus + "/system/eula", nx_auth)["accepted"]:
+            raise RuntimeError("Nexus EULA confirmation failed")
+    else:
+        print("Nexus requires EULA acceptance before artifact publication. Review the terms in the Nexus UI.", flush=True)
 
 repo = "notes-releases"
 repos = get_json(nexus + "/repositories", nx_auth)
